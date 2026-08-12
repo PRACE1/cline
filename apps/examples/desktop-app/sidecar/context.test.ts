@@ -351,6 +351,49 @@ describe("Code sidecar runtime capabilities", () => {
 		);
 	});
 
+	it("recovers pending ask questions through poll_ask_questions", async () => {
+		const { createSidecarContext, initializeSessionManager } = await import(
+			"./context"
+		);
+		const { handleCommand } = await import("./commands");
+
+		const ctx = createSidecarContext("/workspace/project");
+		ctx.wsClients.add({ send: vi.fn() });
+
+		await initializeSessionManager(ctx);
+
+		const capabilities = createCoreMock.mock.calls[0][0]
+			.capabilities as RuntimeCapabilities;
+		const answer = capabilities.toolExecutors?.askQuestion?.(
+			"Which branch?",
+			["Keep current", "Create new"],
+			{ agentId: "agent-1", conversationId: "conversation-1", iteration: 3 },
+		);
+
+		// A webview that missed the fire-and-forget ask_question_requested
+		// event (reconnect, remount, session switch) recovers it here.
+		const pending = (await handleCommand(
+			ctx,
+			"poll_ask_questions",
+			{},
+		)) as Array<{ requestId: string }>;
+		expect(pending).toEqual([
+			expect.objectContaining({
+				question: "Which branch?",
+				options: ["Keep current", "Create new"],
+			}),
+		]);
+
+		await handleCommand(ctx, "respond_ask_question", {
+			requestId: pending[0].requestId,
+			answer: "Keep current",
+		});
+		await expect(answer).resolves.toBe("Keep current");
+		await expect(handleCommand(ctx, "poll_ask_questions", {})).resolves.toEqual(
+			[],
+		);
+	});
+
 	it("resolves approval through websocket state", async () => {
 		const { createSidecarContext, initializeSessionManager } = await import(
 			"./context"

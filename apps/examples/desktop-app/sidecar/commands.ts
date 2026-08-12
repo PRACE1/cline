@@ -1173,6 +1173,9 @@ export async function handleCommand(
 		});
 		return true;
 	}
+	if (command === "poll_ask_questions") {
+		return Array.from(ctx.pendingQuestions.values()).map((q) => q.item);
+	}
 	if (command === "respond_ask_question") {
 		const requestId = String(args?.requestId ?? "").trim();
 		if (!requestId) {

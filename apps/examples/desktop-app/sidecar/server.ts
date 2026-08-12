@@ -332,6 +332,12 @@ function createWebSocketHandler(ctx: SidecarContext) {
 			if (ctx.hubBuildMismatch) {
 				ws.send(encodeSidecarEvent("hub_build_mismatch", ctx.hubBuildMismatch));
 			}
+			// Replay pending ask questions: the original event is fire-and-forget,
+			// so a webview that connects after it fired would never render the
+			// question and the tool would hang until its timeout.
+			for (const pending of ctx.pendingQuestions.values()) {
+				ws.send(encodeSidecarEvent("ask_question_requested", pending.item));
+			}
 		},
 		async message(ws: SidecarWebSocketClient, raw: string) {
 			let request: DesktopTransportRequest;

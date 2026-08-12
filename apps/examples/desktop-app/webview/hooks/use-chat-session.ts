@@ -944,6 +944,16 @@ export function useChatSession() {
 			.then((pending) => setPendingToolApprovals(pending))
 			.catch(() => {});
 
+		// The ask_question_requested event is fire-and-forget; poll on session
+		// change so questions missed while disconnected (or wiped by session
+		// hydration) are recovered instead of hanging until the tool times out.
+		void desktopClient
+			.invoke<AskQuestionRequestItem[]>("poll_ask_questions")
+			.then((pending) => {
+				if (Array.isArray(pending)) setPendingAskQuestions(pending);
+			})
+			.catch(() => {});
+
 		return desktopClient.subscribe("tool_approval_state", (payload) => {
 			if (!payload || typeof payload !== "object") return;
 			const record = payload as {
